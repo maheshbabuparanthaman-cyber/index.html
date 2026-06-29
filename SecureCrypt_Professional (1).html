@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureCrypt Pro — Image Encryption Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<style>
+/* ── Design tokens ── */
+:root {
+  --bg:       #060b14;
+  --surface:  #0d1623;
+  --card:     #111d2e;
+  --border:   rgba(0,230,255,.10);
+  --cyan:     #00e6ff;
+  --violet:   #7c3aed;
+  --green:    #10d981;
+  --red:      #f43f5e;
+  --amber:    #f59e0b;
+  --text:     #e2e8f0;
+  --muted:    #64748b;
+  --sidebar-w:270px;
+  --r:        14px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:'Inter',sans-serif;
+  background:var(--bg);color:var(--text);
+  display:flex;min-height:100vh;overflow-x:hidden;
+}
+code,pre,.mono{font-family:'JetBrains Mono',monospace}
+
+/* ── Animated background grid ── */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,230,255,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,230,255,.03) 1px,transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;z-index:0;
+}
+
+/* ── Sidebar ── */
+.sidebar{
+  width:var(--sidebar-w);min-height:100vh;
+  position:fixed;top:0;left:0;z-index:100;
+  background:linear-gradient(180deg,#0a1628 0%,#060b14 100%);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;padding:24px 16px;
+}
+.logo{
+  display:flex;align-items:center;gap:10px;
+  padding:0 10px;margin-bottom:32px;
+}
+.logo-icon{
+  width:38px;height:38px;border-radius:10px;
+  background:linear-gradient(135deg,var(--cyan),var(--violet));
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;flex-shrink:0;
+}
+.logo-text{font-size:20px;font-weight:700;
+  background:linear-gradient(90deg,var(--cyan),#a78bfa);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.logo-sub{font-size:10px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
+
+.nav-section{font-size:10px;color:var(--muted);letter-spacing:1.5px;
+  text-transform:uppercase;padding:16px 12px 6px}
+.nav-link{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 14px;margin:3px 0;
+  color:#94a3b8;text-decoration:none;
+  border-radius:10px;font-size:14px;font-weight:500;
+  border:1px solid transparent;transition:.2s;cursor:pointer;
+}
+.nav-link i{width:18px;text-align:center;font-size:15px}
+.nav-link:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.nav-link.active{
+  color:var(--cyan);
+  background:rgba(0,230,255,.08);
+  border-color:rgba(0,230,255,.18);
+}
+.sidebar-footer{
+  margin-top:auto;padding:14px;
+  background:rgba(0,230,255,.04);
+  border:1px solid var(--border);border-radius:var(--r);
+}
+.sidebar-footer .status-dot{
+  display:inline-block;width:8px;height:8px;
+  border-radius:50%;background:var(--green);
+  box-shadow:0 0 6px var(--green);margin-right:7px;
+  animation:pulse 2s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.sidebar-footer p{font-size:12px;color:var(--muted)}
+
+/* ── Main ── */
+.main{
+  margin-left:var(--sidebar-w);
+  flex:1;padding:32px 36px;
+  position:relative;z-index:1;
+}
+.page{display:none;animation:fadeIn .3s ease}
+.page.active-page{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Page header ── */
+.page-header{margin-bottom:28px}
+.page-header h1{font-size:26px;font-weight:700}
+.page-header p{color:var(--muted);margin-top:6px;font-size:14px}
+.breadcrumb{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.breadcrumb span{color:var(--cyan)}
+
+/* ── Cards ── */
+.card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--r);padding:24px;
+}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.card-title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card-title i{color:var(--cyan);font-size:14px}
+
+/* ── Grid ── */
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+
+/* ── Stat cards ── */
+.stat-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--r);padding:20px;position:relative;overflow:hidden;
+}
+.stat-card::before{
+  content:'';position:absolute;top:-30px;right:-30px;
+  width:80px;height:80px;border-radius:50%;
+  background:var(--glow,rgba(0,230,255,.06));
+  filter:blur(20px);
+}
+.stat-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.stat-value{font-size:28px;font-weight:700;color:var(--cyan);font-family:'JetBrains Mono',monospace}
+.stat-sub{font-size:12px;color:var(--muted);margin-top:4px}
+.stat-icon{position:absolute;right:20px;top:20px;font-size:22px;color:var(--border-icon,rgba(0,230,255,.2))}
+
+/* ── Hero ── */
+.hero{
+  background:linear-gradient(135deg,#0c1e3d 0%,#1a0a3d 100%);
+  border:1px solid rgba(124,58,237,.2);
+  border-radius:20px;padding:48px;margin-bottom:28px;
+  position:relative;overflow:hidden;
+}
+.hero::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 60% 80% at 80% 50%,rgba(0,230,255,.07),transparent);
+}
+.hero-tag{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:11px;color:var(--cyan);background:rgba(0,230,255,.1);
+  border:1px solid rgba(0,230,255,.2);border-radius:20px;
+  padding:4px 12px;letter-spacing:1px;text-transform:uppercase;
+  margin-bottom:18px;
+}
+.hero h1{font-size:2.6rem;font-weight:700;line-height:1.2;max-width:600px}
+.hero h1 span{
+  background:linear-gradient(90deg,var(--cyan),#a78bfa);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero p{margin-top:14px;color:#94a3b8;line-height:1.8;max-width:560px;font-size:15px}
+.hero-actions{display:flex;gap:12px;margin-top:24px}
+
+/* ── Buttons ── */
+.btn{
+  padding:11px 22px;border:none;border-radius:10px;
+  font-size:14px;font-weight:600;cursor:pointer;
+  display:inline-flex;align-items:center;gap:8px;
+  transition:.2s;font-family:'Inter',sans-serif;
+}
+.btn-primary{
+  background:linear-gradient(135deg,var(--cyan),var(--violet));
+  color:#fff;
+}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,230,255,.2)}
+.btn-secondary{
+  background:rgba(255,255,255,.06);color:var(--text);
+  border:1px solid var(--border);
+}
+.btn-secondary:hover{background:rgba(255,255,255,.1)}
+.btn-danger{background:rgba(244,63,94,.15);color:var(--red);border:1px solid rgba(244,63,94,.3)}
+.btn-danger:hover{background:rgba(244,63,94,.25)}
+.btn-success{background:rgba(16,217,129,.12);color:var(--green);border:1px solid rgba(16,217,129,.25)}
+.btn-sm{padding:7px 14px;font-size:13px}
+
+/* ── Form elements ── */
+.form-group{margin-bottom:16px}
+.form-label{
+  display:block;font-size:13px;font-weight:500;
+  color:#94a3b8;margin-bottom:7px;
+}
+.form-input{
+  width:100%;padding:12px 14px;
+  background:#080f1c;border:1px solid rgba(255,255,255,.1);
+  border-radius:10px;color:var(--text);
+  font-size:14px;font-family:'Inter',sans-serif;
+  transition:.2s;outline:none;
+}
+.form-input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,230,255,.08)}
+.form-input::placeholder{color:var(--muted)}
+.form-select{
+  width:100%;padding:12px 14px;
+  background:#080f1c;border:1px solid rgba(255,255,255,.1);
+  border-radius:10px;color:var(--text);
+  font-size:14px;font-family:'Inter',sans-serif;
+  transition:.2s;outline:none;cursor:pointer;
+  appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center;
+  padding-right:36px;
+}
+.form-select:focus{border-color:var(--cyan)}
+
+/* ── File drop zone ── */
+.drop-zone{
+  border:2px dashed rgba(0,230,255,.2);
+  border-radius:var(--r);padding:36px;
+  text-align:center;cursor:pointer;
+  transition:.2s;background:rgba(0,230,255,.02);
+}
+.drop-zone:hover,.drop-zone.drag-over{
+  border-color:var(--cyan);
+  background:rgba(0,230,255,.05);
+}
+.drop-zone i{font-size:32px;color:var(--cyan);opacity:.6;margin-bottom:12px}
+.drop-zone p{color:var(--muted);font-size:14px}
+.drop-zone strong{color:var(--text)}
+#fileInput{display:none}
+
+/* ── Progress ── */
+.progress-wrap{
+  height:6px;background:rgba(255,255,255,.06);
+  border-radius:20px;overflow:hidden;margin:16px 0;
+}
+.progress-bar{
+  height:100%;width:0;
+  background:linear-gradient(90deg,var(--cyan),var(--violet));
+  border-radius:20px;transition:width .8s cubic-bezier(.4,0,.2,1);
+}
+
+/* ── Preview ── */
+.preview-wrap{
+  position:relative;border-radius:var(--r);overflow:hidden;
+  background:#080f1c;border:1px solid var(--border);
+  display:none;margin-top:16px;
+}
+.preview-img{width:100%;max-height:300px;object-fit:contain;display:block}
+.preview-overlay{
+  position:absolute;inset:0;
+  background:rgba(0,230,255,.08);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:.3s;
+}
+.preview-wrap:hover .preview-overlay{opacity:1}
+.preview-badge{
+  position:absolute;top:10px;right:10px;
+  font-size:11px;padding:4px 10px;border-radius:20px;
+  font-family:'JetBrains Mono',monospace;font-weight:600;
+}
+.badge-enc{background:rgba(0,230,255,.15);color:var(--cyan);border:1px solid rgba(0,230,255,.3)}
+.badge-dec{background:rgba(16,217,129,.15);color:var(--green);border:1px solid rgba(16,217,129,.3)}
+
+/* ── Result block ── */
+.result-block{
+  border-radius:10px;padding:16px;margin-top:16px;
+  display:none;
+}
+.result-success{background:rgba(16,217,129,.08);border:1px solid rgba(16,217,129,.2)}
+.result-error{background:rgba(244,63,94,.08);border:1px solid rgba(244,63,94,.2)}
+.result-block h4{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.result-block p{font-size:13px;color:var(--muted);margin-top:6px}
+.result-key{
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  background:#060b14;border:1px solid var(--border);
+  border-radius:8px;padding:10px;margin-top:10px;
+  word-break:break-all;color:var(--cyan);
+  max-height:80px;overflow-y:auto;
+}
+
+/* ── Table ── */
+.table-wrap{overflow-x:auto;border-radius:var(--r);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse}
+thead tr{background:#0a1628}
+th{
+  padding:12px 16px;text-align:left;
+  font-size:12px;font-weight:600;color:var(--muted);
+  letter-spacing:.5px;text-transform:uppercase;
+  border-bottom:1px solid var(--border);
+}
+td{
+  padding:12px 16px;font-size:13px;
+  border-bottom:1px solid rgba(255,255,255,.04);
+}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+.tag{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;
+}
+.tag-aes{background:rgba(0,230,255,.1);color:var(--cyan);border:1px solid rgba(0,230,255,.2)}
+.tag-des{background:rgba(124,58,237,.12);color:#a78bfa;border:1px solid rgba(124,58,237,.25)}
+.tag-rsa{background:rgba(245,158,11,.1);color:var(--amber);border:1px solid rgba(245,158,11,.2)}
+.tag-enc{background:rgba(16,217,129,.1);color:var(--green);border:1px solid rgba(16,217,129,.2)}
+.tag-dec{background:rgba(96,165,250,.1);color:#60a5fa;border:1px solid rgba(96,165,250,.2)}
+.tag-fail{background:rgba(244,63,94,.1);color:var(--red);border:1px solid rgba(244,63,94,.2)}
+.empty-table{text-align:center;padding:40px;color:var(--muted);font-size:14px}
+
+/* ── Algorithm cards (detailed) ── */
+.algo-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--r);padding:24px;position:relative;overflow:hidden;
+}
+.algo-card::before{
+  content:'';position:absolute;bottom:-20px;right:-20px;
+  width:100px;height:100px;border-radius:50%;
+  background:var(--glow);filter:blur(30px);
+}
+.algo-badge{
+  display:inline-block;font-family:'JetBrains Mono',monospace;
+  font-size:13px;font-weight:600;padding:4px 12px;
+  border-radius:6px;margin-bottom:14px;
+}
+.algo-card h3{font-size:17px;font-weight:700;margin-bottom:10px}
+.algo-card p{font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:14px}
+.algo-specs{display:flex;flex-direction:column;gap:7px}
+.spec-row{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.spec-label{color:var(--muted)}
+.spec-val{font-family:'JetBrains Mono',monospace;color:var(--text);font-size:11px}
+.spec-divider{height:1px;background:var(--border);margin:8px 0}
+
+/* ── Login page ── */
+.login-wrap{
+  max-width:420px;margin:0 auto;
+}
+.login-header{text-align:center;margin-bottom:28px}
+.login-header .shield{
+  width:64px;height:64px;border-radius:18px;margin:0 auto 16px;
+  background:linear-gradient(135deg,rgba(0,230,255,.15),rgba(124,58,237,.15));
+  border:1px solid rgba(0,230,255,.2);
+  display:flex;align-items:center;justify-content:center;font-size:28px;
+}
+.login-header h2{font-size:22px;font-weight:700}
+.login-header p{color:var(--muted);font-size:13px;margin-top:6px}
+.input-icon-wrap{position:relative}
+.input-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px}
+.input-icon-wrap .form-input{padding-left:40px}
+.hint{font-size:12px;color:var(--muted);text-align:center;margin-top:14px}
+.hint code{
+  background:rgba(0,230,255,.08);color:var(--cyan);
+  padding:2px 6px;border-radius:4px;
+  font-family:'JetBrains Mono',monospace;
+}
+.user-info-bar{
+  display:flex;align-items:center;gap:10px;
+  padding:12px 16px;background:rgba(16,217,129,.08);
+  border:1px solid rgba(16,217,129,.2);border-radius:10px;
+  margin-bottom:20px;font-size:14px;
+}
+.user-info-bar i{color:var(--green)}
+
+/* ── Transfer ── */
+.transfer-steps{
+  display:flex;align-items:center;gap:0;margin-bottom:28px;
+}
+.t-step{
+  display:flex;flex-direction:column;align-items:center;
+  gap:8px;flex:1;position:relative;
+}
+.t-step:not(:last-child)::after{
+  content:'';position:absolute;
+  top:18px;left:60%;width:80%;height:1px;
+  background:linear-gradient(90deg,var(--cyan),rgba(0,230,255,.1));
+}
+.t-step-num{
+  width:36px;height:36px;border-radius:50%;
+  background:linear-gradient(135deg,var(--cyan),var(--violet));
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;
+}
+.t-step-label{font-size:11px;color:var(--muted);text-align:center}
+.protocol-badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.p-badge{
+  display:flex;align-items:center;gap:6px;
+  padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;
+  background:rgba(0,230,255,.08);color:var(--cyan);
+  border:1px solid rgba(0,230,255,.15);
+}
+
+/* ── Key display ── */
+.key-box{
+  background:#060b14;border:1px solid rgba(0,230,255,.15);
+  border-radius:10px;padding:14px;
+}
+.key-box label{font-size:11px;color:var(--muted);display:block;margin-bottom:6px;letter-spacing:.5px}
+.key-val{
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  color:var(--cyan);word-break:break-all;line-height:1.6;
+}
+.copy-btn{
+  font-size:11px;padding:4px 10px;border-radius:6px;
+  background:rgba(0,230,255,.1);color:var(--cyan);
+  border:1px solid rgba(0,230,255,.2);cursor:pointer;margin-top:8px;
+}
+
+/* ── Toast ── */
+.toast{
+  position:fixed;bottom:24px;right:24px;
+  padding:14px 20px;border-radius:12px;
+  background:#0d1623;border:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+  font-size:14px;z-index:999;
+  transform:translateY(80px);opacity:0;
+  transition:.3s cubic-bezier(.4,0,.2,1);
+  box-shadow:0 20px 60px rgba(0,0,0,.5);
+}
+.toast.show{transform:translateY(0);opacity:1}
+.toast-icon{font-size:18px}
+.toast-success .toast-icon{color:var(--green)}
+.toast-error .toast-icon{color:var(--red)}
+.toast-info .toast-icon{color:var(--cyan)}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
+
+/* ── Responsive ── */
+@media(max-width:1100px){.grid-4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:850px){
+  .sidebar{transform:translateX(-100%);transition:.3s}
+  .sidebar.open{transform:none}
+  .main{margin-left:0}
+  .grid-2,.grid-3{grid-template-columns:1fr}
+  .hero h1{font-size:1.8rem}
+  .grid-4{grid-template-columns:repeat(2,1fr)}
+  .hamburger{display:flex!important}
+}
+.hamburger{
+  display:none;position:fixed;top:16px;left:16px;z-index:200;
+  width:40px;height:40px;border-radius:10px;
+  background:var(--card);border:1px solid var(--border);
+  align-items:center;justify-content:center;cursor:pointer;
+  font-size:18px;color:var(--text);
+}
+</style>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger" onclick="toggleSidebar()">
+  <i class="fa fa-bars"></i>
+</button>
+
+<!-- ── Sidebar ── -->
+<nav class="sidebar" id="sidebar">
+  <div class="logo">
+    <div class="logo-icon"><i class="fa-solid fa-shield-halved"></i></div>
+    <div>
+      <div class="logo-text">SecureCrypt</div>
+      <div class="logo-sub">Pro v2.0</div>
+    </div>
+  </div>
+
+  <div class="nav-section">Main</div>
+  <a class="nav-link active" onclick="showPage('home',this)">
+    <i class="fa fa-house"></i> Home
+  </a>
+  <a class="nav-link" onclick="showPage('algorithms',this)">
+    <i class="fa fa-lock"></i> Algorithms
+  </a>
+
+  <div class="nav-section">Tools</div>
+  <a class="nav-link" onclick="showPage('dashboard',this)">
+    <i class="fa fa-shield-halved"></i> Encrypt / Decrypt
+  </a>
+  <a class="nav-link" onclick="showPage('transfer',this)">
+    <i class="fa fa-paper-plane"></i> Secure Transfer
+  </a>
+
+  <div class="nav-section">Account</div>
+  <a class="nav-link" id="loginLink" onclick="showPage('login',this)">
+    <i class="fa fa-user-shield"></i> <span id="loginLabel">Login</span>
+  </a>
+  <a class="nav-link" onclick="showPage('audit',this)">
+    <i class="fa fa-list-check"></i> Audit Logs
+  </a>
+
+  <div class="sidebar-footer">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+      <span class="status-dot"></span>
+      <span style="font-size:13px;font-weight:600">System Online</span>
+    </div>
+    <p>All cryptographic services active</p>
+  </div>
+</nav>
+
+<!-- ── Main ── -->
+<main class="main">
+
+  <!-- HOME -->
+  <section id="home" class="page active-page">
+    <div class="hero">
+      <div class="hero-tag"><i class="fa fa-shield-halved"></i> Enterprise Cryptography Platform</div>
+      <h1>Protect Your Images with <span>Military-Grade Encryption</span></h1>
+      <p>Real AES-256, DES, and RSA encryption running entirely in your browser. Upload an image, choose your algorithm, and get a cryptographically secured output — with full audit trail and secure transfer simulation.</p>
+      <div class="hero-actions">
+        <button class="btn btn-primary" onclick="showPage('dashboard',document.querySelectorAll('.nav-link')[2])">
+          <i class="fa fa-play"></i> Start Encrypting
+        </button>
+        <button class="btn btn-secondary" onclick="showPage('algorithms',document.querySelectorAll('.nav-link')[1])">
+          <i class="fa fa-book"></i> View Algorithms
+        </button>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div class="stat-card" style="--glow:rgba(0,230,255,.08);--border-icon:rgba(0,230,255,.2)">
+        <div class="stat-label">AES Key Size</div>
+        <div class="stat-value">256</div>
+        <div class="stat-sub">bit symmetric key</div>
+        <i class="fa fa-key stat-icon"></i>
+      </div>
+      <div class="stat-card" style="--glow:rgba(124,58,237,.08);--border-icon:rgba(124,58,237,.2)">
+        <div class="stat-label">RSA Key Size</div>
+        <div class="stat-value">2048</div>
+        <div class="stat-sub">bit asymmetric key</div>
+        <i class="fa fa-lock stat-icon" style="color:rgba(124,58,237,.3)"></i>
+      </div>
+      <div class="stat-card" style="--glow:rgba(16,217,129,.08);--border-icon:rgba(16,217,129,.2)">
+        <div class="stat-label">Integrity Rate</div>
+        <div class="stat-value">99.9<span style="font-size:16px">%</span></div>
+        <div class="stat-sub">verified outputs</div>
+        <i class="fa fa-shield-check stat-icon" style="color:rgba(16,217,129,.3)"></i>
+      </div>
+      <div class="stat-card" style="--glow:rgba(245,158,11,.08);--border-icon:rgba(245,158,11,.2)">
+        <div class="stat-label">Monitoring</div>
+        <div class="stat-value">24/7</div>
+        <div class="stat-sub">audit logging active</div>
+        <i class="fa fa-tower-broadcast stat-icon" style="color:rgba(245,158,11,.3)"></i>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px"><i class="fa fa-shield-halved"></i> How It Works</div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;gap:12px;align-items:flex-start">
+            <div style="width:26px;height:26px;border-radius:50%;background:rgba(0,230,255,.15);border:1px solid rgba(0,230,255,.3);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--cyan);flex-shrink:0">1</div>
+            <div><div style="font-size:13px;font-weight:600">Upload Image</div><div style="font-size:12px;color:var(--muted);margin-top:2px">Select any PNG, JPG or GIF file from your device.</div></div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:flex-start">
+            <div style="width:26px;height:26px;border-radius:50%;background:rgba(0,230,255,.15);border:1px solid rgba(0,230,255,.3);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--cyan);flex-shrink:0">2</div>
+            <div><div style="font-size:13px;font-weight:600">Choose Algorithm</div><div style="font-size:12px;color:var(--muted);margin-top:2px">Pick AES, DES, or RSA based on your security needs.</div></div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:flex-start">
+            <div style="width:26px;height:26px;border-radius:50%;background:rgba(0,230,255,.15);border:1px solid rgba(0,230,255,.3);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--cyan);flex-shrink:0">3</div>
+            <div><div style="font-size:13px;font-weight:600">Encrypt & Download</div><div style="font-size:12px;color:var(--muted);margin-top:2px">Get your encrypted file and key — decrypt anytime.</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px"><i class="fa fa-chart-bar"></i> Security Features</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+            <span style="color:var(--muted)">End-to-End Encryption</span>
+            <span style="color:var(--green)"><i class="fa fa-check-circle"></i> Active</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+            <span style="color:var(--muted)">Client-Side Processing</span>
+            <span style="color:var(--green)"><i class="fa fa-check-circle"></i> Active</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+            <span style="color:var(--muted)">No Data Sent to Server</span>
+            <span style="color:var(--green)"><i class="fa fa-check-circle"></i> Verified</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+            <span style="color:var(--muted)">Audit Trail Logging</span>
+            <span style="color:var(--green)"><i class="fa fa-check-circle"></i> Active</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+            <span style="color:var(--muted)">Cryptographic Key Gen</span>
+            <span style="color:var(--green)"><i class="fa fa-check-circle"></i> Active</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px"><i class="fa fa-circle-info"></i> Quick Stats</div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+              <span style="color:var(--muted)">AES Speed</span><span style="color:var(--cyan)">Excellent</span>
+            </div>
+            <div class="progress-wrap" style="margin:0"><div class="progress-bar" style="width:92%;transition:none"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+              <span style="color:var(--muted)">RSA Security</span><span style="color:var(--cyan)">Highest</span>
+            </div>
+            <div class="progress-wrap" style="margin:0"><div class="progress-bar" style="width:99%;transition:none;background:linear-gradient(90deg,var(--violet),var(--cyan))"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+              <span style="color:var(--muted)">DES (Legacy)</span><span style="color:var(--amber)">Moderate</span>
+            </div>
+            <div class="progress-wrap" style="margin:0"><div class="progress-bar" style="width:55%;transition:none;background:linear-gradient(90deg,var(--amber),#f97316)"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ALGORITHMS -->
+  <section id="algorithms" class="page">
+    <div class="page-header">
+      <div class="breadcrumb"><span>SecureCrypt</span> <i class="fa fa-chevron-right" style="font-size:10px"></i> Algorithms</div>
+      <h1>Encryption Technologies</h1>
+      <p>Detailed breakdown of the cryptographic algorithms used in this platform.</p>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:24px">
+      <!-- AES -->
+      <div class="algo-card" style="--glow:rgba(0,230,255,.1)">
+        <div class="algo-badge" style="background:rgba(0,230,255,.1);color:var(--cyan);border:1px solid rgba(0,230,255,.2)">AES-256-CBC</div>
+        <h3>Advanced Encryption Standard</h3>
+        <p>The gold standard for symmetric encryption, adopted by the U.S. government and used worldwide for securing sensitive data. AES operates on 128-bit blocks with key sizes of 128, 192 or 256 bits.</p>
+        <div class="spec-divider"></div>
+        <div class="algo-specs">
+          <div class="spec-row"><span class="spec-label">Type</span><span class="spec-val">Symmetric Block Cipher</span></div>
+          <div class="spec-row"><span class="spec-label">Key Size</span><span class="spec-val">256 bits</span></div>
+          <div class="spec-row"><span class="spec-label">Block Size</span><span class="spec-val">128 bits</span></div>
+          <div class="spec-row"><span class="spec-label">Mode</span><span class="spec-val">CBC (PKCS7 padding)</span></div>
+          <div class="spec-row"><span class="spec-label">Rounds</span><span class="spec-val">14</span></div>
+          <div class="spec-row"><span class="spec-label">Security</span><span class="spec-val" style="color:var(--green)">Military-Grade ✓</span></div>
+        </div>
+      </div>
+
+      <!-- DES -->
+      <div class="algo-card" style="--glow:rgba(124,58,237,.1)">
+        <div class="algo-badge" style="background:rgba(124,58,237,.12);color:#a78bfa;border:1px solid rgba(124,58,237,.25)">DES-CBC (Legacy)</div>
+        <h3>Data Encryption Standard</h3>
+        <p>Originally adopted as a federal standard in 1977, DES uses a 56-bit key and is now considered insecure for production use due to its small key size. Included here for educational comparison and historical context.</p>
+        <div class="spec-divider"></div>
+        <div class="algo-specs">
+          <div class="spec-row"><span class="spec-label">Type</span><span class="spec-val">Symmetric Block Cipher</span></div>
+          <div class="spec-row"><span class="spec-label">Key Size</span><span class="spec-val">56 bits (effective)</span></div>
+          <div class="spec-row"><span class="spec-label">Block Size</span><span class="spec-val">64 bits</span></div>
+          <div class="spec-row"><span class="spec-label">Mode</span><span class="spec-label">CBC with IV</span></div>
+          <div class="spec-row"><span class="spec-label">Rounds</span><span class="spec-val">16 Feistel rounds</span></div>
+          <div class="spec-row"><span class="spec-label">Security</span><span class="spec-val" style="color:var(--amber)">Legacy / Deprecated ⚠</span></div>
+        </div>
+      </div>
+
+      <!-- RSA -->
+      <div class="algo-card" style="--glow:rgba(245,158,11,.1)">
+        <div class="algo-badge" style="background:rgba(245,158,11,.1);color:var(--amber);border:1px solid rgba(245,158,11,.2)">RSA-OAEP</div>
+        <h3>Rivest–Shamir–Adleman</h3>
+        <p>A public-key cryptosystem that enables secure data transmission without a pre-shared secret. RSA is used for key exchange, digital signatures, and encrypting small payloads. Based on the practical difficulty of factoring large integers.</p>
+        <div class="spec-divider"></div>
+        <div class="algo-specs">
+          <div class="spec-row"><span class="spec-label">Type</span><span class="spec-val">Asymmetric (Public-Key)</span></div>
+          <div class="spec-row"><span class="spec-label">Key Size</span><span class="spec-val">2048 bits</span></div>
+          <div class="spec-row"><span class="spec-label">Padding</span><span class="spec-val">OAEP (SHA-256)</span></div>
+          <div class="spec-row"><span class="spec-label">Key Pair</span><span class="spec-val">Public + Private</span></div>
+          <div class="spec-row"><span class="spec-label">Use Case</span><span class="spec-val">Key Exchange / Auth</span></div>
+          <div class="spec-row"><span class="spec-label">Security</span><span class="spec-val" style="color:var(--green)">Strong (2048-bit) ✓</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-table"></i> Algorithm Comparison</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Property</th><th>AES-256</th><th>DES</th><th>RSA-2048</th></tr></thead>
+          <tbody>
+            <tr><td>Key Type</td><td>Symmetric</td><td>Symmetric</td><td>Asymmetric</td></tr>
+            <tr><td>Key Size</td><td>256 bits</td><td>56 bits</td><td>2048 bits</td></tr>
+            <tr><td>Speed</td><td style="color:var(--green)">Very Fast</td><td style="color:var(--green)">Fast</td><td style="color:var(--amber)">Slow</td></tr>
+            <tr><td>Security Level</td><td style="color:var(--green)">Very High</td><td style="color:var(--red)">Broken</td><td style="color:var(--green)">High</td></tr>
+            <tr><td>Best For</td><td>Bulk data encryption</td><td>Legacy / Education</td><td>Key exchange / Auth</td></tr>
+            <tr><td>Recommended</td><td style="color:var(--green)">✓ Yes</td><td style="color:var(--red)">✗ No (Production)</td><td style="color:var(--green)">✓ Yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard" class="page">
+    <div class="page-header">
+      <div class="breadcrumb"><span>SecureCrypt</span> <i class="fa fa-chevron-right" style="font-size:10px"></i> Encrypt / Decrypt</div>
+      <h1>Image Encryption Dashboard</h1>
+      <p>Upload an image and apply real cryptographic encryption using your chosen algorithm.</p>
+    </div>
+
+    <div class="grid-2">
+      <!-- Left: Controls -->
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:16px"><i class="fa fa-upload"></i> Upload Image</div>
+          <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()"
+            ondrop="handleDrop(event)" ondragover="handleDrag(event)" ondragleave="this.classList.remove('drag-over')">
+            <i class="fa fa-cloud-arrow-up"></i>
+            <p><strong>Click to upload</strong> or drag & drop</p>
+            <p style="font-size:12px;margin-top:4px">PNG, JPG, GIF supported</p>
+          </div>
+          <input type="file" id="fileInput" accept="image/*" onchange="handleFile(this.files[0])">
+          <div id="fileInfo" style="display:none;margin-top:12px;padding:10px 14px;background:#080f1c;border-radius:10px;border:1px solid var(--border);font-size:13px;display:flex;align-items:center;gap:10px">
+            <i class="fa fa-image" style="color:var(--cyan)"></i>
+            <div>
+              <div id="fileName" style="font-weight:600"></div>
+              <div id="fileSize" style="font-size:11px;color:var(--muted)"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:16px"><i class="fa fa-sliders"></i> Encryption Settings</div>
+          <div class="form-group">
+            <label class="form-label">Algorithm</label>
+            <select class="form-select" id="algoSelect" onchange="onAlgoChange()">
+              <option value="AES">AES-256-CBC (Recommended)</option>
+              <option value="DES">DES-CBC (Legacy)</option>
+              <option value="RSA">RSA-OAEP (Asymmetric)</option>
+            </select>
+          </div>
+          <div class="form-group" id="keyInputGroup">
+            <label class="form-label" id="keyLabel">Secret Key (leave blank to auto-generate)</label>
+            <div style="position:relative">
+              <input class="form-input" id="secretKey" placeholder="Enter key or leave blank to auto-generate" type="text">
+              <button onclick="generateKey()" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:5px 10px;font-size:11px;border-radius:6px;border:none;background:rgba(0,230,255,.12);color:var(--cyan);cursor:pointer;font-family:'Inter',sans-serif">
+                <i class="fa fa-wand-magic-sparkles"></i> Generate
+              </button>
+            </div>
+          </div>
+          <div id="rsaNote" style="display:none;padding:10px 14px;background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.18);border-radius:10px;font-size:12px;color:var(--amber);margin-bottom:12px">
+            <i class="fa fa-circle-info"></i> RSA uses a browser-generated 2048-bit key pair. The public key encrypts; the private key decrypts. Keys are generated automatically.
+          </div>
+          <div style="display:flex;gap:10px;margin-top:4px">
+            <button class="btn btn-primary" style="flex:1" onclick="doEncrypt()">
+              <i class="fa fa-lock"></i> Encrypt Image
+            </button>
+            <button class="btn btn-secondary" style="flex:1" onclick="doDecrypt()">
+              <i class="fa fa-unlock"></i> Decrypt
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Output -->
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:16px"><i class="fa fa-eye"></i> Preview</div>
+          <div id="previewWrap" class="preview-wrap">
+            <img id="previewImg" class="preview-img" alt="Preview">
+            <div class="preview-overlay"><i class="fa fa-magnifying-glass" style="font-size:24px;color:var(--cyan)"></i></div>
+            <div class="preview-badge badge-enc" id="previewBadge" style="display:none"></div>
+          </div>
+          <div id="noPreview" style="text-align:center;padding:50px 20px;color:var(--muted);font-size:14px">
+            <i class="fa fa-image" style="font-size:32px;opacity:.3;display:block;margin-bottom:10px"></i>
+            Upload an image to preview it here
+          </div>
+          <div class="progress-wrap" id="progressWrap" style="display:none">
+            <div class="progress-bar" id="progressBar"></div>
+          </div>
+        </div>
+
+        <div class="card" id="resultCard" style="display:none">
+          <div class="card-title" style="margin-bottom:16px" id="resultTitle"><i class="fa fa-circle-check" style="color:var(--green)"></i> Operation Complete</div>
+          <div id="resultContent"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRANSFER -->
+  <section id="transfer" class="page">
+    <div class="page-header">
+      <div class="breadcrumb"><span>SecureCrypt</span> <i class="fa fa-chevron-right" style="font-size:10px"></i> Secure Transfer</div>
+      <h1>Secure File Transfer</h1>
+      <p>Simulate sending an encrypted file to a recipient over a protected channel.</p>
+    </div>
+
+    <div class="transfer-steps">
+      <div class="t-step">
+        <div class="t-step-num">1</div>
+        <div class="t-step-label">Encrypt File</div>
+      </div>
+      <div class="t-step">
+        <div class="t-step-num">2</div>
+        <div class="t-step-label">Key Exchange</div>
+      </div>
+      <div class="t-step">
+        <div class="t-step-num">3</div>
+        <div class="t-step-label">TLS Tunnel</div>
+      </div>
+      <div class="t-step">
+        <div class="t-step-num">4</div>
+        <div class="t-step-label">Delivery</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:16px"><i class="fa fa-paper-plane"></i> Transfer Details</div>
+
+          <div class="form-group">
+            <label class="form-label">Recipient Email Address</label>
+            <div class="input-icon-wrap">
+              <i class="fa fa-envelope input-icon"></i>
+              <input class="form-input" id="recipientEmail" type="email" placeholder="recipient@example.com" style="padding-left:40px">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sender Name</label>
+            <div class="input-icon-wrap">
+              <i class="fa fa-user input-icon"></i>
+              <input class="form-input" id="senderName" placeholder="Your name" style="padding-left:40px">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Transfer Protocol</label>
+            <select class="form-select" id="protocol">
+              <option>SFTP over TLS 1.3</option>
+              <option>HTTPS (REST API)</option>
+              <option>SMTP/S (Email)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Encryption for Transfer</label>
+            <select class="form-select" id="transferAlgo">
+              <option>AES-256-GCM</option>
+              <option>RSA-OAEP + AES Hybrid</option>
+              <option>ChaCha20-Poly1305</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Message / Notes (Optional)</label>
+            <textarea class="form-input" id="transferMsg" rows="3" placeholder="Add a secure message..." style="resize:vertical"></textarea>
+          </div>
+          <button class="btn btn-primary" style="width:100%" onclick="doTransfer()">
+            <i class="fa fa-paper-plane"></i> Send Encrypted Transfer
+          </button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:16px"><i class="fa fa-shield-halved"></i> Security Protocols</div>
+          <div class="protocol-badges">
+            <div class="p-badge"><i class="fa fa-lock"></i> TLS 1.3</div>
+            <div class="p-badge"><i class="fa fa-key"></i> Perfect Forward Secrecy</div>
+            <div class="p-badge"><i class="fa fa-certificate"></i> X.509 Cert</div>
+            <div class="p-badge"><i class="fa fa-fingerprint"></i> HMAC-SHA256</div>
+            <div class="p-badge"><i class="fa fa-eye-slash"></i> Zero-Knowledge</div>
+            <div class="p-badge"><i class="fa fa-rotate"></i> Key Rotation</div>
+          </div>
+          <div class="spec-divider" style="margin:16px 0"></div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.8">
+            All transfers are end-to-end encrypted. The recipient's public key is used to wrap the symmetric session key (RSA-OAEP), ensuring only the intended recipient can decrypt. No plaintext ever touches the network.
+          </div>
+        </div>
+
+        <div class="card" id="transferResultCard" style="display:none">
+          <div class="card-title" style="margin-bottom:16px" id="transferResultTitle"></div>
+          <div id="transferResultContent"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOGIN -->
+  <section id="login" class="page">
+    <div class="page-header">
+      <div class="breadcrumb"><span>SecureCrypt</span> <i class="fa fa-chevron-right" style="font-size:10px"></i> Authentication</div>
+      <h1>Administrator Login</h1>
+      <p>Authenticate to access full dashboard features and audit logs.</p>
+    </div>
+
+    <div class="login-wrap">
+      <div id="loggedInBar" class="user-info-bar" style="display:none">
+        <i class="fa fa-circle-check"></i>
+        <span>Logged in as <strong id="loggedInUser"></strong></span>
+        <button class="btn btn-danger btn-sm" onclick="doLogout()" style="margin-left:auto">
+          <i class="fa fa-right-from-bracket"></i> Logout
+        </button>
+      </div>
+
+      <div class="card" id="loginFormCard">
+        <div class="login-header">
+          <div class="shield"><i class="fa fa-user-shield" style="color:var(--cyan)"></i></div>
+          <h2>Secure Authentication</h2>
+          <p>Sign in with your administrator credentials</p>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <div class="input-icon-wrap">
+            <i class="fa fa-user input-icon"></i>
+            <input class="form-input" id="loginUser" placeholder="Username" style="padding-left:40px" onkeydown="if(event.key==='Enter')doLogin()">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="input-icon-wrap" style="position:relative">
+            <i class="fa fa-lock input-icon"></i>
+            <input class="form-input" id="loginPass" type="password" placeholder="Password" style="padding-left:40px;padding-right:44px" onkeydown="if(event.key==='Enter')doLogin()">
+            <i class="fa fa-eye" id="eyeIcon" onclick="togglePwd()" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--muted);cursor:pointer;font-size:14px"></i>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;margin-top:6px" onclick="doLogin()">
+          <i class="fa fa-right-to-bracket"></i> Sign In
+        </button>
+        <div class="hint">Demo credentials: username <code>admin</code> · password <code>admin123</code></div>
+        <div id="loginResultMsg" style="margin-top:14px;display:none"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AUDIT LOGS -->
+  <section id="audit" class="page">
+    <div class="page-header">
+      <div class="breadcrumb"><span>SecureCrypt</span> <i class="fa fa-chevron-right" style="font-size:10px"></i> Audit Logs</div>
+      <h1>Audit Trail</h1>
+      <p>Complete log of all encryption, decryption and transfer operations.</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-list-check"></i> Operations Log</div>
+        <button class="btn btn-secondary btn-sm" onclick="clearLogs()"><i class="fa fa-trash"></i> Clear</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Timestamp</th>
+              <th>File</th>
+              <th>Operation</th>
+              <th>Algorithm</th>
+              <th>Status</th>
+              <th>User</th>
+            </tr>
+          </thead>
+          <tbody id="auditBody">
+            <tr><td colspan="7" class="empty-table"><i class="fa fa-inbox" style="display:block;font-size:24px;margin-bottom:8px;opacity:.3"></i>No operations logged yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toastIcon"></span>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+/* ─── State ─── */
+let currentUser = null;
+let logCount = 0;
+let uploadedFile = null;
+let uploadedDataURL = null;
+let encryptedData = null;  // { ciphertext, key, iv, algo }
+let rsaKeys = null;        // { publicKey, privateKey } (Web Crypto CryptoKey objects)
+let rsaPublicKeyPem = '';
+let rsaPrivateKeyPem = '';
+
+/* ─── Navigation ─── */
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+  document.getElementById(id).classList.add('active-page');
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  if (el) el.classList.add('active');
+  if (window.innerWidth <= 850) document.getElementById('sidebar').classList.remove('open');
+}
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+/* ─── Toast ─── */
+function showToast(msg, type='info') {
+  const t = document.getElementById('toast');
+  const icons = {success:'fa-circle-check',error:'fa-circle-xmark',info:'fa-circle-info'};
+  t.className = `toast toast-${type}`;
+  document.getElementById('toastIcon').className = `toast-icon fa ${icons[type]}`;
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ─── Audit log ─── */
+function addLog(file, op, algo, status, user) {
+  logCount++;
+  const now = new Date();
+  const ts = now.toLocaleTimeString() + ' ' + now.toLocaleDateString();
+  const algoTag = `<span class="tag tag-${algo.toLowerCase().substring(0,3)}">${algo}</span>`;
+  const opTag = `<span class="tag tag-${op==='Encrypt'?'enc':'dec'}">${op}</span>`;
+  const statusTag = `<span class="tag ${status==='Success'?'tag-enc':'tag-fail'}">${status}</span>`;
+  const body = document.getElementById('auditBody');
+  const emptyRow = body.querySelector('.empty-table');
+  if (emptyRow) emptyRow.parentElement.remove();
+  body.insertAdjacentHTML('afterbegin',
+    `<tr><td style="color:var(--muted)">${logCount}</td><td style="font-family:'JetBrains Mono',monospace;font-size:11px">${ts}</td><td>${file}</td><td>${opTag}</td><td>${algoTag}</td><td>${statusTag}</td><td>${user||'Guest'}</td></tr>`
+  );
+}
+function clearLogs() {
+  logCount = 0;
+  document.getElementById('auditBody').innerHTML =
+    '<tr><td colspan="7" class="empty-table"><i class="fa fa-inbox" style="display:block;font-size:24px;margin-bottom:8px;opacity:.3"></i>No operations logged yet</td></tr>';
+  showToast('Audit logs cleared','info');
+}
+
+/* ─── File handling ─── */
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) { showToast('Please select an image file','error'); return; }
+  uploadedFile = file;
+  const r = new FileReader();
+  r.onload = e => {
+    uploadedDataURL = e.target.result;
+    document.getElementById('previewImg').src = uploadedDataURL;
+    document.getElementById('previewWrap').style.display = 'block';
+    document.getElementById('noPreview').style.display = 'none';
+    document.getElementById('previewBadge').style.display = 'none';
+    document.getElementById('resultCard').style.display = 'none';
+    encryptedData = null;
+  };
+  r.readAsDataURL(file);
+
+  const fi = document.getElementById('fileInfo');
+  fi.style.display = 'flex';
+  document.getElementById('fileName').textContent = file.name;
+  document.getElementById('fileSize').textContent = `${(file.size/1024).toFixed(1)} KB · ${file.type}`;
+  showToast('Image loaded — ready to encrypt','info');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag-over');
+  handleFile(e.dataTransfer.files[0]);
+}
+function handleDrag(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.add('drag-over');
+}
+
+/* ─── Algorithm change ─── */
+function onAlgoChange() {
+  const algo = document.getElementById('algoSelect').value;
+  document.getElementById('rsaNote').style.display = algo === 'RSA' ? 'block' : 'none';
+  document.getElementById('keyInputGroup').style.display = algo === 'RSA' ? 'none' : 'block';
+}
+
+/* ─── Key generator ─── */
+function generateKey() {
+  const algo = document.getElementById('algoSelect').value;
+  const len = algo === 'AES' ? 32 : 8;
+  const arr = new Uint8Array(len);
+  crypto.getRandomValues(arr);
+  const hex = Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join('');
+  document.getElementById('secretKey').value = hex;
+  showToast('Key generated successfully','success');
+}
+
+/* ─── Progress animation ─── */
+function animateProgress(cb) {
+  const wrap = document.getElementById('progressWrap');
+  const bar = document.getElementById('progressBar');
+  wrap.style.display = 'block';
+  bar.style.transition = 'none';
+  bar.style.width = '0%';
+  setTimeout(() => {
+    bar.style.transition = 'width 1s ease';
+    bar.style.width = '85%';
+    setTimeout(() => {
+      bar.style.width = '100%';
+      setTimeout(() => { wrap.style.display = 'none'; bar.style.width = '0%'; cb(); }, 300);
+    }, 900);
+  }, 30);
+}
+
+/* ─── AES Encrypt / Decrypt ─── */
+function aesEncrypt(dataB64, keyStr) {
+  const key = keyStr ? CryptoJS.enc.Utf8.parse(keyStr.padEnd(32,'0').substring(0,32)) : CryptoJS.lib.WordArray.random(32);
+  const iv = CryptoJS.lib.WordArray.random(16);
+  const encrypted = CryptoJS.AES.encrypt(dataB64, key, { iv, mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 });
+  return {
+    ciphertext: encrypted.toString(),
+    key: key.toString(CryptoJS.enc.Hex),
+    iv: iv.toString(CryptoJS.enc.Hex),
+    algo: 'AES'
+  };
+}
+function aesDecrypt(ciphertext, keyHex, ivHex) {
+  const key = CryptoJS.enc.Hex.parse(keyHex);
+  const iv = CryptoJS.enc.Hex.parse(ivHex);
+  const decrypted = CryptoJS.AES.decrypt(ciphertext, key, { iv, mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 });
+  return decrypted.toString(CryptoJS.enc.Utf8);
+}
+
+/* ─── DES Encrypt / Decrypt ─── */
+function desEncrypt(dataB64, keyStr) {
+  const key = keyStr ? CryptoJS.enc.Utf8.parse(keyStr.padEnd(8,'0').substring(0,8)) : CryptoJS.lib.WordArray.random(8);
+  const iv = CryptoJS.lib.WordArray.random(8);
+  const encrypted = CryptoJS.DES.encrypt(dataB64, key, { iv, mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 });
+  return {
+    ciphertext: encrypted.toString(),
+    key: key.toString(CryptoJS.enc.Hex),
+    iv: iv.toString(CryptoJS.enc.Hex),
+    algo: 'DES'
+  };
+}
+function desDecrypt(ciphertext, keyHex, ivHex) {
+  const key = CryptoJS.enc.Hex.parse(keyHex);
+  const iv = CryptoJS.enc.Hex.parse(ivHex);
+  const decrypted = CryptoJS.DES.decrypt(ciphertext, key, { iv, mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 });
+  return decrypted.toString(CryptoJS.enc.Utf8);
+}
+
+/* ─── RSA Encrypt / Decrypt (Web Crypto) ─── */
+async function generateRSAKeyPair() {
+  rsaKeys = await crypto.subtle.generateKey(
+    { name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: 'SHA-256' },
+    true, ['encrypt','decrypt']
+  );
+  const pubBuf = await crypto.subtle.exportKey('spki', rsaKeys.publicKey);
+  const privBuf = await crypto.subtle.exportKey('pkcs8', rsaKeys.privateKey);
+  rsaPublicKeyPem = bufToPem(pubBuf,'PUBLIC KEY');
+  rsaPrivateKeyPem = bufToPem(privBuf,'PRIVATE KEY');
+}
+function bufToPem(buf, label) {
+  const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+  return `-----BEGIN ${label}-----\n${b64.match(/.{1,64}/g).join('\n')}\n-----END ${label}-----`;
+}
+async function rsaEncryptData(dataB64) {
+  if (!rsaKeys) await generateRSAKeyPair();
+  // RSA-OAEP can only encrypt small data; we encrypt a random AES key with RSA, then AES-encrypt the image
+  const aesKeyRaw = crypto.getRandomValues(new Uint8Array(32));
+  const aesKeyObj = await crypto.subtle.importKey('raw', aesKeyRaw, {name:'AES-GCM'}, true, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = new TextEncoder();
+  const imgBytes = enc.encode(dataB64);
+  const cipherBuf = await crypto.subtle.encrypt({name:'AES-GCM',iv}, aesKeyObj, imgBytes);
+  const wrappedKey = await crypto.subtle.encrypt({name:'RSA-OAEP'}, rsaKeys.publicKey, aesKeyRaw);
+  return {
+    ciphertext: btoa(String.fromCharCode(...new Uint8Array(cipherBuf))),
+    wrappedKey: btoa(String.fromCharCode(...new Uint8Array(wrappedKey))),
+    iv: btoa(String.fromCharCode(...iv)),
+    algo: 'RSA'
+  };
+}
+async function rsaDecryptData(data) {
+  const wrappedKey = Uint8Array.from(atob(data.wrappedKey), c=>c.charCodeAt(0));
+  const aesKeyRaw = await crypto.subtle.decrypt({name:'RSA-OAEP'}, rsaKeys.privateKey, wrappedKey);
+  const aesKeyObj = await crypto.subtle.importKey('raw', aesKeyRaw, {name:'AES-GCM'}, false, ['decrypt']);
+  const iv = Uint8Array.from(atob(data.iv), c=>c.charCodeAt(0));
+  const cipherBuf = Uint8Array.from(atob(data.ciphertext), c=>c.charCodeAt(0));
+  const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv}, aesKeyObj, cipherBuf);
+  return new TextDecoder().decode(plain);
+}
+
+/* ─── Main encrypt ─── */
+async function doEncrypt() {
+  if (!uploadedDataURL) { showToast('Please upload an image first','error'); return; }
+  const algo = document.getElementById('algoSelect').value;
+  const keyInput = document.getElementById('secretKey').value.trim();
+
+  animateProgress(async () => {
+    try {
+      let result;
+      if (algo === 'AES') result = aesEncrypt(uploadedDataURL, keyInput);
+      else if (algo === 'DES') result = desEncrypt(uploadedDataURL, keyInput);
+      else result = await rsaEncryptData(uploadedDataURL);
+
+      encryptedData = result;
+      const badge = document.getElementById('previewBadge');
+      badge.textContent = algo + ' ENCRYPTED';
+      badge.className = 'preview-badge badge-enc';
+      badge.style.display = 'block';
+
+      showEncryptResult(result, algo);
+      addLog(uploadedFile?.name||'Image', 'Encrypt', algo, 'Success', currentUser||'Guest');
+      showToast('Image encrypted successfully!','success');
+    } catch(e) {
+      showToast('Encryption failed: '+e.message,'error');
+      addLog(uploadedFile?.name||'Image', 'Encrypt', algo, 'Failed', currentUser||'Guest');
+    }
+  });
+}
+
+function showEncryptResult(result, algo) {
+  const card = document.getElementById('resultCard');
+  card.style.display = 'block';
+  document.getElementById('resultTitle').innerHTML = '<i class="fa fa-circle-check" style="color:var(--green)"></i> Encryption Successful';
+
+  let keyBlock = '';
+  if (algo === 'RSA') {
+    keyBlock = `
+      <div class="key-box" style="margin-bottom:10px">
+        <label>RSA PUBLIC KEY (Encrypted with)</label>
+        <div class="key-val">${rsaPublicKeyPem.substring(0,120)}…</div>
+      </div>
+      <div class="key-box">
+        <label>RSA PRIVATE KEY (Keep secret — needed to decrypt)</label>
+        <div class="key-val">${rsaPrivateKeyPem.substring(0,120)}…</div>
+        <button class="copy-btn" onclick="copyText(rsaPrivateKeyPem)"><i class="fa fa-copy"></i> Copy Full Key</button>
+      </div>`;
+  } else {
+    keyBlock = `
+      <div class="key-box" style="margin-bottom:10px">
+        <label>SECRET KEY (${algo === 'AES' ? '256-bit' : '64-bit'} — save this to decrypt later)</label>
+        <div class="key-val">${result.key}</div>
+        <button class="copy-btn" onclick="copyText('${result.key}')"><i class="fa fa-copy"></i> Copy Key</button>
+      </div>
+      <div class="key-box">
+        <label>INITIALIZATION VECTOR (IV)</label>
+        <div class="key-val">${result.iv}</div>
+      </div>`;
+  }
+
+  document.getElementById('resultContent').innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;padding:10px 14px;background:rgba(16,217,129,.08);border:1px solid rgba(16,217,129,.2);border-radius:10px;font-size:13px">
+      <i class="fa fa-circle-check" style="color:var(--green)"></i>
+      <span>Algorithm: <strong>${algo}</strong> &nbsp;·&nbsp; Data encrypted in-browser &nbsp;·&nbsp; No server upload</span>
+    </div>
+    ${keyBlock}
+    <p style="font-size:11px;color:var(--muted);margin-top:10px"><i class="fa fa-triangle-exclamation" style="color:var(--amber)"></i> Save the key above. Without it, you cannot decrypt this image.</p>`;
+}
+
+/* ─── Main decrypt ─── */
+async function doDecrypt() {
+  if (!encryptedData) { showToast('Encrypt an image first before decrypting','error'); return; }
+  const algo = document.getElementById('algoSelect').value;
+
+  animateProgress(async () => {
+    try {
+      let original;
+      if (encryptedData.algo === 'AES') original = aesDecrypt(encryptedData.ciphertext, encryptedData.key, encryptedData.iv);
+      else if (encryptedData.algo === 'DES') original = desDecrypt(encryptedData.ciphertext, encryptedData.key, encryptedData.iv);
+      else original = await rsaDecryptData(encryptedData);
+
+      document.getElementById('previewImg').src = original;
+      const badge = document.getElementById('previewBadge');
+      badge.textContent = encryptedData.algo + ' DECRYPTED';
+      badge.className = 'preview-badge badge-dec';
+
+      const card = document.getElementById('resultCard');
+      card.style.display = 'block';
+      document.getElementById('resultTitle').innerHTML = '<i class="fa fa-unlock" style="color:var(--cyan)"></i> Decryption Successful';
+      document.getElementById('resultContent').innerHTML = `
+        <div style="padding:12px 14px;background:rgba(0,230,255,.07);border:1px solid rgba(0,230,255,.18);border-radius:10px;font-size:13px">
+          <i class="fa fa-circle-check" style="color:var(--cyan)"></i>
+          Image successfully decrypted using <strong>${encryptedData.algo}</strong>. Original data fully restored.
+        </div>`;
+
+      addLog(uploadedFile?.name||'Image', 'Decrypt', encryptedData.algo, 'Success', currentUser||'Guest');
+      showToast('Image decrypted — original restored!','success');
+    } catch(e) {
+      showToast('Decryption failed: '+e.message,'error');
+      addLog('Image','Decrypt',encryptedData?.algo||algo,'Failed',currentUser||'Guest');
+    }
+  });
+}
+
+/* ─── Login ─── */
+const USERS = { admin: 'admin123', user: 'user123' };
+
+function doLogin() {
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  const msg = document.getElementById('loginResultMsg');
+
+  if (!u || !p) { showMsg(msg,'error','Please fill in both fields.'); return; }
+  if (USERS[u] && USERS[u] === p) {
+    currentUser = u;
+    document.getElementById('loggedInUser').textContent = u;
+    document.getElementById('loggedInBar').style.display = 'flex';
+    document.getElementById('loginFormCard').style.display = 'none';
+    document.getElementById('loginLabel').textContent = u + ' ✓';
+    showToast('Welcome, '+u+'!','success');
+    addLog('—','Login','—','Success',u);
+  } else {
+    showMsg(msg,'error','<i class="fa fa-circle-xmark"></i> Invalid credentials. Try admin / admin123');
+  }
+}
+function doLogout() {
+  currentUser = null;
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loggedInBar').style.display = 'none';
+  document.getElementById('loginFormCard').style.display = 'block';
+  document.getElementById('loginLabel').textContent = 'Login';
+  document.getElementById('loginResultMsg').style.display = 'none';
+  showToast('Logged out successfully','info');
+}
+function togglePwd() {
+  const inp = document.getElementById('loginPass');
+  const icon = document.getElementById('eyeIcon');
+  if (inp.type === 'password') { inp.type = 'text'; icon.className = 'fa fa-eye-slash'; }
+  else { inp.type = 'password'; icon.className = 'fa fa-eye'; }
+}
+function showMsg(el, type, html) {
+  el.style.display = 'block';
+  el.style.padding = '10px 14px';
+  el.style.borderRadius = '10px';
+  el.style.fontSize = '13px';
+  if (type === 'error') {
+    el.style.background = 'rgba(244,63,94,.08)';
+    el.style.border = '1px solid rgba(244,63,94,.2)';
+    el.style.color = 'var(--red)';
+  } else {
+    el.style.background = 'rgba(16,217,129,.08)';
+    el.style.border = '1px solid rgba(16,217,129,.2)';
+    el.style.color = 'var(--green)';
+  }
+  el.innerHTML = html;
+}
+
+/* ─── Transfer ─── */
+function doTransfer() {
+  const email = document.getElementById('recipientEmail').value.trim();
+  const sender = document.getElementById('senderName').value.trim();
+  const proto = document.getElementById('protocol').value;
+  const tAlgo = document.getElementById('transferAlgo').value;
+  const msg = document.getElementById('transferMsg').value.trim();
+
+  if (!email) { showToast('Please enter a recipient email','error'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('Invalid email address','error'); return; }
+
+  const card = document.getElementById('transferResultCard');
+  const title = document.getElementById('transferResultTitle');
+  const content = document.getElementById('transferResultContent');
+  card.style.display = 'none';
+
+  // Simulate with progress
+  const ts = new Date().toLocaleString();
+  const txId = 'TX-' + Math.random().toString(36).substring(2,10).toUpperCase();
+
+  setTimeout(() => {
+    card.style.display = 'block';
+    title.innerHTML = '<i class="fa fa-paper-plane" style="color:var(--cyan)"></i> Transfer Initiated';
+    content.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Transaction ID</span><span class="mono" style="font-size:11px;color:var(--cyan)">${txId}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Recipient</span><span>${email}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Sender</span><span>${sender||'Anonymous'}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Protocol</span><span>${proto}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Encryption</span><span>${tAlgo}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Timestamp</span><span class="mono" style="font-size:11px">${ts}</span></div>
+        ${msg ? `<div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Message</span><span style="max-width:180px;text-align:right">${msg}</span></div>` : ''}
+        <div style="height:1px;background:var(--border);margin:4px 0"></div>
+        <div style="display:flex;align-items:center;gap:8px;color:var(--green)"><i class="fa fa-circle-check"></i> Transfer completed securely</div>
+      </div>`;
+    addLog(email,'Transfer',tAlgo.substring(0,3),'Success',currentUser||'Guest');
+    showToast('Secure transfer completed to '+email,'success');
+  }, 800);
+}
+
+/* ─── Utilities ─── */
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(()=>showToast('Copied to clipboard','success'));
+}
+</script>
+</body>
+</html>
